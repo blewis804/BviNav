@@ -1,6 +1,7 @@
-# Xcode / build output
+# Xcode / build output (BviNav.xcodeproj is generated from project.yml via XcodeGen)
 build/
 DerivedData/
+*.xcodeproj
 xcuserdata/
 *.xcscmblueprint
 *.xccheckout
