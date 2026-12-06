@@ -29,6 +29,17 @@ jobs:
           pip install ultralytics coremltools git+https://github.com/ultralytics/CLIP.git
           python3 export_bvinav_yoloworld.py
 
+      - name: Generate Secrets.xcconfig from GitHub Secrets
+        env:
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_CLIENT_TOKEN: ${{ secrets.META_CLIENT_TOKEN }}
+          META_TEAM_ID: ${{ secrets.META_TEAM_ID }}
+        run: |
+          printf "META_APP_ID=%s\nMETA_CLIENT_TOKEN=%s\nMETA_TEAM_ID=%s\n" \
+            "${META_APP_ID:-ci_placeholder}" \
+            "${META_CLIENT_TOKEN:-ci_placeholder}" \
+            "${META_TEAM_ID:-ci_placeholder}" > Secrets.xcconfig
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -36,6 +47,10 @@ jobs:
         run: xcodegen generate
 
       - name: Build Archive
+        env:
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_CLIENT_TOKEN: ${{ secrets.META_CLIENT_TOKEN }}
+          META_TEAM_ID: ${{ secrets.META_TEAM_ID }}
         run: |
           xcodebuild -project BviNav.xcodeproj \
                      -scheme BviNav \
@@ -46,6 +61,9 @@ jobs:
                      CODE_SIGN_IDENTITY="" \
                      CODE_SIGNING_REQUIRED=NO \
                      CODE_SIGNING_ALLOWED=NO \
+                     META_APP_ID="${META_APP_ID:-ci_placeholder}" \
+                     META_CLIENT_TOKEN="${META_CLIENT_TOKEN:-ci_placeholder}" \
+                     META_TEAM_ID="${META_TEAM_ID:-ci_placeholder}" \
                      archive
 
       - name: Package IPA
