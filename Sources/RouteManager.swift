@@ -126,14 +126,30 @@ final class RouteManager: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     func beginDestinationQuery() {
         guard !isListening else { return }
+        currentInstruction = "Checking microphone permissions..."
         requestVoicePermissions { [weak self] granted in
             guard let self = self else { return }
             guard granted else {
+                self.currentInstruction = "Mic/Speech permission denied in Settings."
                 GuidanceSpeaker.shared.say("Microphone and speech recognition permission are needed to set a destination.", priority: .status)
                 return
             }
-            GuidanceSpeaker.shared.say("Where would you like to go?", priority: .status) { [weak self] in
-                self?.beginListeningAfterBeep()
+
+            self.currentInstruction = "Where would you like to go?"
+            var didStartListening = false
+            let startOnce = { [weak self] in
+                guard let self = self, !didStartListening else { return }
+                didStartListening = true
+                self.beginListeningAfterBeep()
+            }
+
+            GuidanceSpeaker.shared.say("Where would you like to go?", priority: .status) {
+                startOnce()
+            }
+
+            // Fallback: if Bluetooth/glasses audio delays AVSpeechSynthesizer didFinish, start listening anyway
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                startOnce()
             }
         }
     }
