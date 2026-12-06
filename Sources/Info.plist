@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>CFBundleDisplayName</key>
+    <string>BviNav</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+
+    <!-- Meta Wearables App Link Callback Scheme -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>bvinav</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- Meta Wearables DAT SDK Production Configuration -->
+    <key>MWDAT</key>
+    <dict>
+        <key>AppLinkURLScheme</key>
+        <string>bvinav://</string>
+        <key>MetaAppID</key>
+        <string>$(META_APP_ID)</string>
+        <key>ClientToken</key>
+        <string>$(META_CLIENT_TOKEN)</string>
+        <key>TeamID</key>
+        <string>$(META_TEAM_ID)</string>
+    </dict>
+
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>meta-view</string>
+        <string>fb</string>
+    </array>
+
+    <!-- External Accessory Protocol for Bluetooth Classic Camera Streaming -->
+    <key>UISupportedExternalAccessoryProtocols</key>
+    <array>
+        <string>com.meta.ar.wearable</string>
+    </array>
+
+    <!-- Local File Access for Vector Field Logs -->
+    <key>UIFileSharingEnabled</key>
+    <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+
+    <!-- Device & Sensor Permissions -->
+    <key>NSCameraUsageDescription</key>
+    <string>BviNav requires camera access to stream video from your Ray-Ban Meta glasses and detect navigation obstacles.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>BviNav requires microphone access to listen for voice destination queries and confirmations.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>BviNav requires speech recognition to transcribe spoken destination requests.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>BviNav requires your location to calculate pedestrian routes and turn-by-turn guidance.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>BviNav requires continuous location access to guide your route while the phone is in your pocket.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>BviNav connects to Ray-Ban Meta smart glasses using Bluetooth.</string>
+    <key>NSBluetoothPeripheralUsageDescription</key>
+    <string>BviNav communicates with wearable accessories over Bluetooth.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>BviNav uses the local network to stream video data from Meta wearables.</string>
+
+    <!-- Background Execution Modes Required by Wearables SDK -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+        <string>location</string>
+        <string>processing</string>
+        <string>bluetooth-central</string>
+        <string>bluetooth-peripheral</string>
+        <string>external-accessory</string>
+    </array>
+
+    <!-- App Display Configuration -->
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+        <string>arm64</string>
+    </array>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+</dict>
+</plist>
