@@ -10,30 +10,33 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.05, green: 0.07, blue: 0.10).ignoresSafeArea()
+            Color.black.ignoresSafeArea()
 
             VStack(spacing: 8) {
                 headerStatusBar
                 topControlsRow
+                    .zIndex(10)
                 if liveModeActive {
                     routeStatusBar
+                        .zIndex(10)
                 }
 
                 // Split-Screen: Top = Live/Rewind POV HUD, Bottom = 2D Metric Vector Map (with Ground-Truth Audit)
                 GeometryReader { geo in
                     VStack(spacing: 8) {
                         povCameraFeedCard
-                            .frame(height: geo.size.height * 0.49)
-
+                            .frame(height: geo.size.height * 0.44)
+                            .clipped()
                         vectorFieldMapCard
-                            .frame(height: geo.size.height * 0.49)
+                            .frame(height: geo.size.height * 0.56 - 8)
+                            .clipped()
                     }
                 }
-
-                rewindScrubberBar
+                .zIndex(1)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
         }
         .onAppear {
             arbiter.bind(to: cameraManager)
@@ -64,28 +67,27 @@ struct ContentView: View {
                 .frame(width: 9, height: 9)
 
             Text(cameraManager.connectionStatus)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
 
             Spacer()
 
             Text(arbiter.modelStatus)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundColor(
+                    (arbiter.isIndoor && !arbiter.activeSimulationMode)
+                    ? .orange : .green
+                )
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(
                     (arbiter.isIndoor && !arbiter.activeSimulationMode)
-                        ? Color.orange.opacity(0.25)
-                        : Color.green.opacity(0.25)
-                )
-                .foregroundColor(
-                    (arbiter.isIndoor && !arbiter.activeSimulationMode)
-                        ? Color.orange
-                        : Color.green
+                    ? Color.orange.opacity(0.18) : Color.green.opacity(0.18)
                 )
                 .cornerRadius(6)
         }
+        .padding(.horizontal, 6)
     }
 
     private var topControlsRow: some View {
@@ -214,46 +216,44 @@ struct ContentView: View {
 
     @MainActor
     private func stopLiveMode() {
+        liveModeActive = false
         routeManager.cancelNavigation()
         GuidanceSpeaker.shared.stopAll()
         cameraManager.stop(reason: "Live camera stopped")
         arbiter.resetToIndoorDefault()
-        liveModeActive = false
     }
 
     // MARK: - Top Pane: POV Feed + Live Bounding Boxes
 
     private var povCameraFeedCard: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.black)
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                Color(white: 0.10)
 
-            GeometryReader { geo in
-                // If rewindOffsetSeconds is at live (0.0), show live camera/sim frame. Otherwise show the scrubbed snapshot frame.
                 let displayImage = (arbiter.rewindOffsetSeconds < -0.05)
                     ? (arbiter.displayedSnapshot.frameImage)
                     : (cameraManager.currentFrame ?? arbiter.displayedSnapshot.frameImage)
 
-                ZStack(alignment: .topLeading) {
-                    if let cgImg = displayImage {
-                        Image(decorative: cgImg, scale: 1.0, orientation: .up)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: geo.size.width, height: geo.size.height)
-                            .clipped()
-                    } else {
-                        VStack(spacing: 8) {
-                            Image(systemName: "eye.slash.fill")
-                                .font(.system(size: 28))
-                                .foregroundColor(.gray)
-                            Text("Tap 'Live Cam' or 'Gen World'")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.gray)
-                        }
+                if let cgImage = displayImage {
+                    Image(decorative: cgImage, scale: 1.0)
+                        .resizable()
+                        .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                } else {
+                    VStack(spacing: 6) {
+                        Image(systemName: "eye.trianglebadge.exclamationmark")
+                            .font(.system(size: 26))
+                            .foregroundColor(.gray)
+                        Text("Waiting for Camera / Sim Feed")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.gray)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
 
-                    // Bounding Box Overlay for the active snapshot
+                // Bounding box overlays from displayedSnapshot (skipping blind-spot memory items)
+                if displayImage != nil {
                     ForEach(arbiter.displayedSnapshot.entities.filter { $0.normalizedRect.width > 0.001 }) { entity in
                         let rect = CGRect(
                             x: entity.normalizedRect.minX * geo.size.width,
@@ -268,168 +268,182 @@ struct ContentView: View {
                         ZStack(alignment: .topLeading) {
                             Rectangle()
                                 .stroke(boxColor, lineWidth: entity.isCollisionRisk ? 2.5 : 1.8)
-                                .frame(width: max(8, rect.width), height: max(8, rect.height))
+                                .frame(width: rect.width, height: rect.height)
 
                             Text("\(entity.label) \(String(format: "%.1fm", entity.yMeters))")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white)
                                 .padding(.horizontal, 4)
-                                .padding(.vertical, 1)
-                                .background(boxColor.opacity(0.88))
-                                .foregroundColor(.black)
+                                .padding(.vertical, 2)
+                                .background(boxColor.opacity(0.85))
+                                .cornerRadius(4)
                                 .offset(y: -16)
                         }
                         .position(x: rect.midX, y: rect.midY)
                     }
+                }
 
+                // Active Warning / Guidance Banner
+                VStack {
+                    Spacer()
                     if let warning = arbiter.displayedSnapshot.activeWarning {
-                        HStack {
+                        HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.white)
+                                .foregroundColor(.yellow)
                             Text(warning)
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(.white)
-                                .lineLimit(2)
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(Color.red.opacity(0.88))
                         .cornerRadius(8)
-                        .padding(8)
+                        .padding(.bottom, 8)
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.white.opacity(0.15), lineWidth: 1)
+            )
         }
     }
 
-    // MARK: - Bottom Pane: 2D Metric Ground-Plane Vector Map + Sim Ground-Truth Audit
+    // MARK: - Bottom Pane: 2D Ground-Plane Vector Map + Ground-Truth Audit + Rewind Scrubber
 
     private var vectorFieldMapCard: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(red: 0.08, green: 0.11, blue: 0.16))
-
-            Canvas { context, size in
-                drawMetricGrid(context: &context, size: size)
-                drawSimGroundTruthAudit(context: &context, size: size)
-                drawModelEntities(context: &context, size: size)
-                drawUserOriginMarker(context: &context, size: size)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-            // Legend & Telemetry Header
-            HStack(spacing: 10) {
-                Text(String(format: "SPD %.1fm/s | DST %.0fm", arbiter.displayedSnapshot.userSpeed, arbiter.displayedSnapshot.userDistance))
+        VStack(spacing: 6) {
+            // Map Header & Ground-Truth Legend
+            HStack(spacing: 6) {
+                Text("GROUND-PLANE VECTOR MAP")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.85))
+                    .foregroundColor(.white.opacity(0.8))
 
                 Spacer()
 
-                if arbiter.activeSimulationMode {
-                    HStack(spacing: 6) {
-                        legendDot(color: .green, text: "Detected")
-                        legendDot(color: .yellow, text: "Misclass")
-                        legendDot(color: .red, text: "Missed")
-                    }
-                }
+                Text(String(format: "SPD %.1fm/s | DST %.0fm", arbiter.displayedSnapshot.userSpeed, arbiter.displayedSnapshot.userDistance))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.green)
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
+
+            // Ground-Truth Audit Legend (Simulation Mode)
+            if arbiter.activeSimulationMode {
+                HStack(spacing: 10) {
+                    legendDot(color: .green, text: "Detected")
+                    legendDot(color: .yellow, text: "Misclassified")
+                    legendDot(color: .pink, text: "Missed (GT)")
+                    Spacer()
+                }
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            }
+
+            // Metric Radar Canvas
+            GeometryReader { geo in
+                Canvas { context, size in
+                    drawVectorMap(context: context, size: size)
+                }
+                .background(Color(white: 0.08))
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                )
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+
+            // Rewind & Pause Transport Bar
+            rewindControlBar
         }
+        .padding(8)
+        .background(Color(white: 0.12))
+        .cornerRadius(12)
     }
 
     private func legendDot(color: Color, text: String) -> some View {
-        HStack(spacing: 3) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(text)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundColor(.white.opacity(0.8))
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(text).foregroundColor(.white.opacity(0.85))
         }
     }
 
-    private func mapPoint(xMeters: Double, yMeters: Double, in size: CGSize) -> CGPoint {
-        // Lateral: -4.0m .. +4.0m | Forward: -2.5m .. +13.5m (16m span)
-        let normX = (xMeters + 4.0) / 8.0
-        let normY = 1.0 - ((yMeters + 2.5) / 16.0)
-        return CGPoint(
-            x: CGFloat(normX) * size.width,
-            y: CGFloat(normY) * size.height
-        )
-    }
+    private func drawVectorMap(context: GraphicsContext, size: CGSize) {
+        let minX: Double = -3.8
+        let maxX: Double = 3.8
+        let minY: Double = -2.0
+        let maxY: Double = 13.0
 
-    private func drawMetricGrid(context: inout GraphicsContext, size: CGSize) {
+        func mapPoint(xMeters: Double, yMeters: Double) -> CGPoint {
+            let nx = (xMeters - minX) / (maxX - minX)
+            let ny = 1.0 - ((yMeters - minY) / (maxY - minY))
+            return CGPoint(x: nx * size.width, y: ny * size.height)
+        }
+
+        // Grid lines (every 2m forward, every 1m lateral)
         let gridColor = Color.white.opacity(0.08)
-
-        // Sidewalk curb lines at x = -2.25m and x = +2.25m
-        let leftCurbX = mapPoint(xMeters: -2.25, yMeters: 0, in: size).x
-        let rightCurbX = mapPoint(xMeters: 2.25, yMeters: 0, in: size).x
-        var curbPath = Path()
-        curbPath.move(to: CGPoint(x: leftCurbX, y: 0))
-        curbPath.addLine(to: CGPoint(x: leftCurbX, y: size.height))
-        curbPath.move(to: CGPoint(x: rightCurbX, y: 0))
-        curbPath.addLine(to: CGPoint(x: rightCurbX, y: size.height))
-        context.stroke(curbPath, with: .color(.white.opacity(0.22)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-
-        // Horizontal distance rings every 2m
-        for ym in stride(from: -2.0, through: 12.0, by: 2.0) {
-            let yPx = mapPoint(xMeters: 0, yMeters: ym, in: size).y
-            var line = Path()
-            line.move(to: CGPoint(x: 0, y: yPx))
-            line.addLine(to: CGPoint(x: size.width, y: yPx))
-            context.stroke(line, with: .color(gridColor), lineWidth: 1)
+        for gx in stride(from: -3.0, through: 3.0, by: 1.0) {
+            let p1 = mapPoint(xMeters: gx, yMeters: minY)
+            let p2 = mapPoint(xMeters: gx, yMeters: maxY)
+            var path = Path()
+            path.move(to: p1)
+            path.addLine(to: p2)
+            context.stroke(path, with: .color(gx == 0 ? Color.white.opacity(0.18) : gridColor), lineWidth: 1)
         }
-    }
+        for gy in stride(from: -2.0, through: 12.0, by: 2.0) {
+            let p1 = mapPoint(xMeters: minX, yMeters: gy)
+            let p2 = mapPoint(xMeters: maxX, yMeters: gy)
+            var path = Path()
+            path.move(to: p1)
+            path.addLine(to: p2)
+            context.stroke(path, with: .color(gridColor), lineWidth: 1)
+        }
 
-    /// Renders true obstacle positions in simulation mode:
-    /// - Undetected = dashed red ghost box + "Missed: <trueLabel>"
-    /// - Misclassified = solid yellow ring + "<modelLabel> (GT: <trueLabel>)"
-    /// - Detected = green verification outline
-    private func drawSimGroundTruthAudit(context: inout GraphicsContext, size: CGSize) {
+        // 1. Draw Ground-Truth Simulation Audit Footprints (Underlay)
         for gt in arbiter.displayedSnapshot.groundTruthEntities {
-            let pt = mapPoint(xMeters: gt.xMeters, yMeters: gt.yMeters, in: size)
-            let boxW = max(16, CGFloat(gt.widthMeters / 8.0) * size.width)
-            let boxH: CGFloat = 14
-            let rect = CGRect(x: pt.x - boxW / 2, y: pt.y - boxH / 2, width: boxW, height: boxH)
+            let center = mapPoint(xMeters: gt.xMeters, yMeters: gt.yMeters)
+            let wPx = max(14.0, (gt.widthMeters / (maxX - minX)) * size.width)
+            let hPx = max(10.0, (0.45 / (maxY - minY)) * size.height)
+            let box = CGRect(x: center.x - wPx * 0.5, y: center.y - hPx * 0.5, width: wPx, height: hPx)
 
+            let auditColor: Color
+            let auditTag: String
             switch gt.matchState {
-            case .undetected:
-                let dashStyle = StrokeStyle(lineWidth: 1.6, dash: [4, 3])
-                context.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(.red.opacity(0.85)), style: dashStyle)
-                context.draw(
-                    Text("Missed: \(gt.trueLabel)")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundColor(.red.opacity(0.92)),
-                    at: CGPoint(x: pt.x, y: rect.minY - 8)
-                )
-
-            case .misclassified:
-                let outer = rect.insetBy(dx: -3, dy: -3)
-                context.stroke(Path(roundedRect: outer, cornerRadius: 4), with: .color(.yellow), lineWidth: 2.0)
-                let detName = gt.detectedAsLabel ?? "?"
-                context.draw(
-                    Text("\(detName) (GT: \(gt.trueLabel))")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundColor(.yellow),
-                    at: CGPoint(x: pt.x, y: outer.minY - 9)
-                )
-
             case .detected:
-                let outer = rect.insetBy(dx: -2, dy: -2)
-                context.stroke(Path(roundedRect: outer, cornerRadius: 4), with: .color(.green.opacity(0.75)), lineWidth: 1.5)
+                auditColor = .green
+                auditTag = "✓ \(gt.trueLabel)"
+            case .misclassified:
+                auditColor = .yellow
+                auditTag = "≠ \(gt.trueLabel)→\(gt.detectedAsLabel ?? "?")"
+            case .undetected:
+                auditColor = .pink
+                auditTag = "Missed: \(gt.trueLabel)"
             }
+
+            context.stroke(
+                Path(box),
+                with: .color(auditColor.opacity(0.9)),
+                style: StrokeStyle(lineWidth: 1.5, dash: gt.matchState == .undetected ? [4, 3] : [])
+            )
+
+            context.draw(
+                Text(auditTag)
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundColor(auditColor),
+                at: CGPoint(x: center.x, y: box.minY - 7)
+            )
         }
-    }
 
-    private func drawModelEntities(context: inout GraphicsContext, size: CGSize) {
+        // 2. Draw Model-Detected Entities, Trails & Velocity Vectors
         for entity in arbiter.displayedSnapshot.entities {
-            let pt = mapPoint(xMeters: entity.xMeters, yMeters: entity.yMeters, in: size)
+            let pt = mapPoint(xMeters: entity.xMeters, yMeters: entity.yMeters)
 
-            // Draw motion trail
+            // Trajectory trail
             if entity.trail.count > 1 {
                 var trailPath = Path()
-                for (idx, tPt) in entity.trail.enumerated() {
-                    let mapped = mapPoint(xMeters: Double(tPt.x), yMeters: Double(tPt.y), in: size)
-                    if idx == 0 {
+                for (i, tPt) in entity.trail.enumerated() {
+                    let mapped = mapPoint(xMeters: Double(tPt.x), yMeters: Double(tPt.y))
+                    if i == 0 {
                         trailPath.move(to: mapped)
                     } else {
                         trailPath.addLine(to: mapped)
@@ -449,9 +463,8 @@ struct ContentView: View {
 
                 // Velocity vector arrow
                 let tip = mapPoint(
-                    xMeters: entity.xMeters + entity.vx * 0.8,
-                    yMeters: entity.yMeters + entity.vy * 0.8,
-                    in: size
+                    xMeters: entity.xMeters + entity.vx * 0.9,
+                    yMeters: entity.yMeters + entity.vy * 0.9
                 )
                 var vLine = Path()
                 vLine.move(to: pt)
@@ -465,40 +478,38 @@ struct ContentView: View {
                     at: CGPoint(x: pt.x, y: pt.y + 11)
                 )
             } else {
-                let boxW = max(14, CGFloat(entity.widthMeters / 8.0) * size.width)
-                let boxH: CGFloat = 12
-                let rect = CGRect(x: pt.x - boxW / 2, y: pt.y - boxH / 2, width: boxW, height: boxH)
-                let fillColor: Color = entity.isCollisionRisk ? .red : .orange
-                context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(fillColor.opacity(0.85)))
-
-                context.draw(
-                    Text("\(entity.label) \(String(format: "%.1fm", entity.yMeters))")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white),
-                    at: CGPoint(x: pt.x, y: rect.maxY + 8)
-                )
+                let obsColor: Color = entity.isCollisionRisk ? .red : .orange
+                let wPx = max(14.0, (entity.widthMeters / (maxX - minX)) * size.width)
+                let rect = CGRect(x: pt.x - wPx * 0.5, y: pt.y - 5, width: wPx, height: 10)
+                context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(obsColor.opacity(0.65)))
+                context.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(obsColor), lineWidth: 1.5)
             }
         }
+
+        // 3. Draw Wearer Origin Marker ("YOU")
+        let egoPt = mapPoint(xMeters: 0, yMeters: 0)
+        var triangle = Path()
+        triangle.move(to: CGPoint(x: egoPt.x, y: egoPt.y - 9))
+        triangle.addLine(to: CGPoint(x: egoPt.x - 7, y: egoPt.y + 6))
+        triangle.addLine(to: CGPoint(x: egoPt.x + 7, y: egoPt.y + 6))
+        triangle.closeSubpath()
+        context.fill(triangle, with: .color(.white))
+        context.draw(
+            Text("YOU")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundColor(.white),
+            at: CGPoint(x: egoPt.x, y: egoPt.y + 14)
+        )
     }
 
-    private func drawUserOriginMarker(context: inout GraphicsContext, size: CGSize) {
-        let userPt = mapPoint(xMeters: 0, yMeters: 0, in: size)
-        let r: CGFloat = 7
-        let userCircle = Path(ellipseIn: CGRect(x: userPt.x - r, y: userPt.y - r, width: r * 2, height: r * 2))
-        context.fill(userCircle, with: .color(.green))
-        context.stroke(userCircle, with: .color(.white), lineWidth: 1.5)
-    }
-
-    // MARK: - Bottom Rewind Scrubber Bar
-
-    private var rewindScrubberBar: some View {
+    private var rewindControlBar: some View {
         HStack(spacing: 8) {
             Button {
                 arbiter.togglePause()
             } label: {
                 Image(systemName: arbiter.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 32, height: 30)
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 26)
                     .background(Color.white.opacity(0.15))
                     .foregroundColor(.white)
                     .cornerRadius(6)
@@ -511,7 +522,7 @@ struct ContentView: View {
                 Text("-5s")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 7)
-                    .frame(height: 30)
+                    .frame(height: 26)
                     .background(Color.white.opacity(0.15))
                     .foregroundColor(.white)
                     .cornerRadius(6)
@@ -531,21 +542,21 @@ struct ContentView: View {
                     ? String(format: "%.1fs", arbiter.rewindOffsetSeconds)
                     : "LIVE"
             )
-            .font(.system(size: 11, weight: .bold, design: .monospaced))
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
             .foregroundColor(arbiter.rewindOffsetSeconds < -0.05 ? .orange : .green)
-            .frame(width: 44)
+            .frame(width: 42, alignment: .trailing)
 
             if arbiter.rewindOffsetSeconds < -0.05 {
                 Button {
                     arbiter.jumpToLive()
                 } label: {
-                    Text("LIVE")
+                    Text("Live")
                         .font(.system(size: 10, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .frame(height: 28)
-                        .background(Color.green)
+                        .padding(.horizontal, 7)
+                        .frame(height: 24)
+                        .background(Color.orange)
                         .foregroundColor(.black)
-                        .cornerRadius(6)
+                        .cornerRadius(5)
                 }
             }
         }
