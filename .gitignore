@@ -1,0 +1,26 @@
+# Xcode / build output
+build/
+DerivedData/
+*.xcodeproj
+xcuserdata/
+*.xcarchive
+*.ipa
+Payload/
+ 
+# Generated model (rebuilt by export_bvinav_yoloworld.py in CI)
+*.mlpackage
+*.mlmodelc
+*.pt
+ 
+# Session logs recorded on a phone may contain GPS traces - never commit them
+VectorField_*.csv
+VectorFields/
+*.csv
+ 
+# Secrets / signing
+*.p12
+*.mobileprovision
+*.xcconfig
+.env
+ 
+.DS_Store
