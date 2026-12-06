@@ -1,0 +1,65 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python for CoreML Export
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "export_bvinav_yoloworld.py"
+
+      - name: Export 28-Class YOLOv8-World CoreML Model
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install ultralytics coremltools git+https://github.com/ultralytics/CLIP.git
+          python3 export_bvinav_yoloworld.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Archive
+        run: |
+          xcodebuild -project BviNav.xcodeproj \
+                     -scheme BviNav \
+                     -configuration Release \
+                     -destination 'generic/platform=iOS' \
+                     -sdk iphoneos \
+                     -archivePath build/BviNav.xcarchive \
+                     CODE_SIGN_IDENTITY="" \
+                     CODE_SIGNING_REQUIRED=NO \
+                     CODE_SIGNING_ALLOWED=NO \
+                     archive
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/BviNav.xcarchive/Products/Applications/BviNav.app Payload/
+          zip -r BviNav.ipa Payload
+
+      - name: Upload IPA to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: Latest BviNav Build
+          files: BviNav.ipa
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
